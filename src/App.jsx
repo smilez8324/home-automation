@@ -154,28 +154,55 @@ export default function App() {
         </div>
 
         {/* MIDDLE COLUMN */}
-        <div className="lg:col-span-6 space-y-6">
-          <Card className="overflow-hidden relative group">
-            <div className="absolute top-4 left-4 z-10 bg-black/60 backdrop-blur px-2 py-1 rounded text-xs font-mono text-red-500 flex items-center gap-2">
-              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-              LIVE • Doorbell
+<div className="lg:col-span-6 space-y-6">
+  <Card className="overflow-hidden relative group border-gray-800 bg-black rounded-2xl shadow-2xl">
+    
+    {/* 1. ACTUAL BLINKING LED INDICATOR */}
+    <div className="absolute top-4 left-4 z-40 bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 flex items-center gap-2.5">
+      <span className="relative flex h-3 w-3">
+        {/* This dot now snaps ON and OFF like a real LED */}
+        <span className="animate-blink-fast h-3 w-3 rounded-full bg-red-600 shadow-[0_0_10px_rgba(220,38,38,1)]"></span>
+      </span>
+      <span className="text-[11px] font-black text-white tracking-[0.25em] uppercase">Live • Doorbell</span>
+    </div>
+
+    <div className="aspect-video bg-[#050505] flex items-center justify-center relative overflow-hidden">
+    
+   {/* 2. ANIMATED SCANLINES (Background position shifts down) */}
+      <div 
+        className="absolute inset-0 pointer-events-none z-10 opacity-[0.12] animate-scanline-slow" 
+        style={{ 
+          backgroundImage: 'linear-gradient(rgba(18,16,16,0) 50%, rgba(255,255,255,0.15) 50%)', 
+          backgroundSize: '100% 24px' // Spaced out so movement is obvious
+        }}
+      />
+    
+    {/* 3. VIGNETTE (Dark edges to make the screen feel "glassy") */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle,transparent_50%,black_120%)] z-20 pointer-events-none" />
+
+    {/* 4. INTERFACE OVERLAY */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent flex flex-col justify-end p-6 z-30">
+        <div className="flex justify-between items-end">
+          <div>
+            <h3 className="font-bold text-xl text-white tracking-tight">Front Door</h3>
+            <div className="flex items-center gap-2 mt-1">
+              {/* Removed red dot here to keep focus on the main Live blinker */}
+              <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest">
+                Motion detected 2m ago
+              </p>
             </div>
-            <div className="aspect-video bg-gray-900 rounded-lg flex items-center justify-center relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex flex-col justify-end p-6">
-                <div className="flex justify-between items-end">
-                  <div>
-                    <h3 className="font-semibold text-lg">Front Door</h3>
-                    <p className="text-sm text-gray-400">Motion detected 2m ago</p>
-                  </div>
-                  <button className="bg-white text-black px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
-                    Push-2Talk
-                  </button>
-                </div>
-              </div>
-              <div className="absolute inset-0 bg-gray-800 opacity-30 pattern-grid-lg" />
-              <Video className="w-16 h-16 text-gray-700 opacity-50" />
-            </div>
-          </Card>
+          </div>
+          
+          <button className="bg-white text-black px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-gray-200 transition-all active:scale-95 shadow-lg">
+            Push-2-Talk
+          </button>
+        </div>
+      </div>
+
+    {/* 5. BACKGROUND ICON */}
+      <Video className="w-24 h-24 text-gray-900 opacity-40" />
+    </div>
+  </Card>
 
           <div className="grid grid-cols-2 gap-4">
             <Card className={`transition-colors ${securityArmed ? 'border-green-500/50 bg-green-900/10' : 'border-red-500/50 bg-red-900/10'}`}>
