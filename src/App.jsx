@@ -37,26 +37,18 @@ export default function App() {
   // --- 2. ENERGY CALCULATION LOGIC ---
   const calculateLiveEnergy = () => {
     let total = 0;
-    
-    // Map through circuits and update the HVAC usage dynamically
     const updatedCircuits = ENERGY_DATA.circuits.map(circuit => {
       let currentUsage = circuit.usage;
-      
-      // If this is the HVAC circuit, tie it to the hvacState
       if (circuit.name === "HVAC System") {
         currentUsage = hvacState !== 'idle' ? 1.15 : 0.00;
       }
-      
-      // Add a tiny bit of random jitter to all active circuits for realism
       if (currentUsage > 0) {
         currentUsage += (Math.random() * 0.02) - 0.01;
       }
-
       total += currentUsage;
       return { ...circuit, usage: currentUsage };
     });
 
-    // Add Light load (approx 0.02kW per light)
     const activeLightsCount = Object.values(lights).filter(state => state).length;
     total += (activeLightsCount * 0.02);
 
@@ -66,15 +58,12 @@ export default function App() {
     };
   };
 
-  // Initialize energy state
   const [energyStats, setEnergyStats] = useState(calculateLiveEnergy());
 
-  // Update energy whenever lights, HVAC, or Temp changes
   useEffect(() => {
     setEnergyStats(calculateLiveEnergy());
   }, [lights, hvacState, roomTemp]);
 
-  // Jiggle the numbers every 3 seconds for realism
   useEffect(() => {
     const interval = setInterval(() => {
       setEnergyStats(calculateLiveEnergy());
@@ -82,7 +71,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, [lights, hvacState]);
 
-  // --- 3. CLIMATE & SIMULATION LOGIC ---
+  // --- 3. CLIMATE LOGIC ---
   useEffect(() => {
     if (targetTemp > roomTemp) setHvacState('heating');
     else if (targetTemp < roomTemp) setHvacState('cooling');
@@ -132,7 +121,7 @@ export default function App() {
         setTargetTemp(72);
         setLights({ living: true, kitchen: true, bedroom: false, porch: false });
         setSecurityArmed(false);
-        setLockStatus(false);
+        setLockStatus(false); // This was triggering the crash
         break;
       case 'movie':
         setTargetTemp(70);
@@ -157,12 +146,12 @@ export default function App() {
 
       <main className="max-w-7xl mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-       {/* LEFT COLUMN: SCENES & ENERGY */}
+        {/* LEFT COLUMN */}
         <div className="lg:col-span-3 space-y-6">
           <Card className="space-y-4">
             <h2 className="text-sm uppercase tracking-wider text-gray-400 font-semibold mb-2">Global Scenes</h2>
             {SCENES.map(scene => (
-              <button key={scene.id} onClick={() => handleScene(scene.id)} className={`w-full flex items-center justify-between p-4 rounded-xl transition-all ${activeScene === scene.id ? 'bg-indigo-600 text-white' : 'bg-gray-700/50 hover:bg-gray-700 text-gray-300'}`}>
+              <button key={scene.id} onClick={() => handleScene(scene.id)} className={`w-full flex items-center justify-between p-4 rounded-xl transition-all ${activeScene === scene.id ? 'bg-indigo-600 text-white shadow-lg' : 'bg-gray-700/50 hover:bg-gray-700 text-gray-300'}`}>
                 <div className="flex items-center gap-3"><scene.icon className="w-5 h-5" /><span>{scene.label}</span></div>
                 <div className={`w-2 h-2 rounded-full ${activeScene === scene.id ? 'bg-white' : 'bg-gray-500'}`} />
               </button>
@@ -175,7 +164,7 @@ export default function App() {
           />
         </div>
 
-        {/* MIDDLE COLUMN: CAMERA, SECURITY, SENSORS, LIGHTS */}
+        {/* MIDDLE COLUMN */}
         <div className="lg:col-span-6 space-y-6">
           <CameraCard />
           
@@ -185,14 +174,16 @@ export default function App() {
                 {securityArmed ? <Icons.ShieldCheck className="w-8 h-8 text-green-500" /> : <Icons.ShieldAlert className="w-8 h-8 text-red-500" />}
                 <Toggle active={securityArmed} onClick={() => setSecurityArmed(!securityArmed)} />
               </div>
-              <h3 className="font-semibold">Security</h3>
+              <h3 className="font-semibold">Security System</h3>
             </Card>
+
             <Card>
               <div className="flex justify-between items-start mb-2">
-                {lockStatus ? <Icons.Lock className="w-8 h-8 text-blue-500" /> : <Unlock className="w-8 h-8 text-orange-500" />}
+                {/* FIXED PREFIX: Icons.Unlock below */}
+                {lockStatus ? <Icons.Lock className="w-8 h-8 text-blue-500" /> : <Icons.Unlock className="w-8 h-8 text-orange-500" />}
                 <Toggle active={lockStatus} onClick={() => setLockStatus(!lockStatus)} />
               </div>
-              <h3 className="font-semibold">Door Lock</h3>
+              <h3 className="font-semibold">Front Door</h3>
             </Card>
           </div>
 
@@ -222,7 +213,7 @@ export default function App() {
           </Card>
         </div>
 
-        {/* RIGHT COLUMN: CLIMATE & NETWORK */}
+        {/* RIGHT COLUMN */}
         <div className="lg:col-span-3 space-y-6">
           <ThermostatCard 
             roomTemp={roomTemp} 
@@ -234,9 +225,9 @@ export default function App() {
 
           <Card className="p-6">
             <h3 className="text-xs font-semibold text-gray-500 mb-4 uppercase">Network Health</h3>
-            <div className="space-y-5">
+            <div className="space-y-5 text-white">
               {NETWORK_DEVICES.map((device, idx) => (
-                <div key={idx} className="flex justify-between items-center text-white">
+                <div key={idx} className="flex justify-between items-center">
                   <div>
                     <div className="font-medium text-sm">{device.name}</div>
                     <div className="text-[10px] text-green-400">Signal {device.status}</div>
@@ -251,7 +242,6 @@ export default function App() {
             </div>
           </Card>
         </div>
-
       </main>
     </div>
   );
