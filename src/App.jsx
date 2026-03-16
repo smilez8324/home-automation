@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import * as Icons from 'lucide-react';
-import { LIGHT_NAMES, SCENES, INITIAL_SENSORS, NETWORK_DEVICES } from './constants';
+import { LIGHT_NAMES, SCENES, INITIAL_SENSORS, NETWORK_DEVICES, ENERGY_DATA } from './constants';
 
 // Sub-components
 import Header from './components/Header';
@@ -23,30 +23,22 @@ const Toggle = ({ active, onClick }) => (
 );
 
 export default function App() {
+  // --- 1. STATE MANAGEMENT ---
   const [sensors, setSensors] = useState(INITIAL_SENSORS);
   const [securityArmed, setSecurityArmed] = useState(true);
   const [lockStatus, setLockStatus] = useState(true);
   const [targetTemp, setTargetTemp] = useState(72);
-  const [roomTemp, setRoomTemp] = useState(72); // Changed to state to allow simulation
+  const [roomTemp, setRoomTemp] = useState(72);
   const [hvacState, setHvacState] = useState('idle');
   const [lights, setLights] = useState({ living: true, kitchen: true, bedroom: false, porch: true });
   const [activeScene, setActiveScene] = useState('none');
   const [lightsExpanded, setLightsExpanded] = useState(true);
 
-  // 1. Logic to determine HVAC mode (Heating/Cooling icons)
-  useEffect(() => {
-    if (targetTemp > roomTemp) setHvacState('heating');
-    else if (targetTemp < roomTemp) setHvacState('cooling');
-    else setHvacState('idle');
-  }, [targetTemp, roomTemp]);
-
- // --- LIVE ENERGY CALCULATION ---
-  const [currentCircuits, setCurrentCircuits] = useState(ENERGY_DATA.circuits);
-
+  // --- 2. ENERGY CALCULATION LOGIC ---
   const calculateLiveEnergy = () => {
     let total = 0;
     
-    // 1. Map through circuits and update the HVAC usage dynamically
+    // Map through circuits and update the HVAC usage dynamically
     const updatedCircuits = ENERGY_DATA.circuits.map(circuit => {
       let currentUsage = circuit.usage;
       
@@ -64,7 +56,7 @@ export default function App() {
       return { ...circuit, usage: currentUsage };
     });
 
-    // 2. Add Light load (approx 0.02kW per light) to the total
+    // Add Light load (approx 0.02kW per light)
     const activeLightsCount = Object.values(lights).filter(state => state).length;
     total += (activeLightsCount * 0.02);
 
@@ -74,36 +66,29 @@ export default function App() {
     };
   };
 
+  // Initialize energy state
   const [energyStats, setEnergyStats] = useState(calculateLiveEnergy());
 
+  // Update energy whenever lights, HVAC, or Temp changes
   useEffect(() => {
-    const stats = calculateLiveEnergy();
-    setEnergyStats(stats);
-  }, [lights, hvacState, roomTemp]); // Updates when lights, HVAC, or temp simulation moves
+    setEnergyStats(calculateLiveEnergy());
+  }, [lights, hvacState, roomTemp]);
 
-  // Pass energyStats.total and energyStats.circuits to the card
-  // ... (Inside the return statement)
-  <EnergyCard 
-    liveUsage={energyStats.total} 
-    dynamicCircuits={energyStats.circuits} 
-  />
-
-  const [liveUsage, setLiveUsage] = useState(calculateLiveEnergy());
-
-  // Update the energy usage whenever lights or HVAC changes
-  useEffect(() => {
-    setLiveUsage(calculateLiveEnergy());
-  }, [lights, hvacState]);
-
-  // Optional: Make the number "jiggle" every 3 seconds for realism
+  // Jiggle the numbers every 3 seconds for realism
   useEffect(() => {
     const interval = setInterval(() => {
-      setLiveUsage(calculateLiveEnergy());
+      setEnergyStats(calculateLiveEnergy());
     }, 3000);
     return () => clearInterval(interval);
   }, [lights, hvacState]);
 
-  // 2. NEW: Simulation Logic (Change room temp 1 degree every 5 seconds)
+  // --- 3. CLIMATE & SIMULATION LOGIC ---
+  useEffect(() => {
+    if (targetTemp > roomTemp) setHvacState('heating');
+    else if (targetTemp < roomTemp) setHvacState('cooling');
+    else setHvacState('idle');
+  }, [targetTemp, roomTemp]);
+
   useEffect(() => {
     if (roomTemp !== targetTemp) {
       const timer = setInterval(() => {
@@ -112,12 +97,12 @@ export default function App() {
           if (prev > targetTemp) return prev - 1;
           return prev;
         });
-      }, 5000); // 5000ms = 5 seconds
-
+      }, 5000);
       return () => clearInterval(timer);
     }
   }, [roomTemp, targetTemp]);
 
+  // --- 4. SCENE HANDLER ---
   const handleScene = (sceneId) => {
     if (activeScene === sceneId) {
       setActiveScene('none');
@@ -184,8 +169,10 @@ export default function App() {
             ))}
           </Card>
 
-          {/* This is the new modular component replacing the old Card */}
-          <EnergyCard liveUsage={liveUsage}/>
+          <EnergyCard 
+            liveUsage={energyStats.total} 
+            dynamicCircuits={energyStats.circuits} 
+          />
         </div>
 
         {/* MIDDLE COLUMN: CAMERA, SECURITY, SENSORS, LIGHTS */}
@@ -202,7 +189,7 @@ export default function App() {
             </Card>
             <Card>
               <div className="flex justify-between items-start mb-2">
-                {lockStatus ? <Icons.Lock className="w-8 h-8 text-blue-500" /> : <Icons.Unlock className="w-8 h-8 text-orange-500" />}
+                {lockStatus ? <Icons.Lock className="w-8 h-8 text-blue-500" /> : <Unlock className="w-8 h-8 text-orange-500" />}
                 <Toggle active={lockStatus} onClick={() => setLockStatus(!lockStatus)} />
               </div>
               <h3 className="font-semibold">Door Lock</h3>
