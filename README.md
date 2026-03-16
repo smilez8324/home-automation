@@ -73,3 +73,9 @@ To add a new sensor, simply update the INITIAL_SENSORS array in src/constants.js
 * Interactive Thermostat with HVAC state awareness.
 * Live-look Camera Grid.
 * Network Health monitor with signal strength indicators.
+* Emporia Vue Gen 3 Integration: A high-fidelity reproduction of the Emporia energy monitoring interface.
+* Home Battery Ecosystem: Dedicated monitoring for the home battery, including real-time charge percentage, discharge status, and output wattage.
+* 14-Circuit Breaker Panel: A detailed breakdown of the entire home’s electrical load, categorized by room and function (Kitchen, Laundry, Master Bedroom, etc.).
+* Intelligent Load Alerts: Visual "Glow" indicators that trigger on individual circuits when power draw exceeds 0.5 kW.
+* Custom Utility Billing: Real-time cost estimation based on a specific utility rate ($0.013/kWh).
+* Expandable UI: A "Summary to Detail" transition that allows the sidebar to expand into a full-height breaker panel view.

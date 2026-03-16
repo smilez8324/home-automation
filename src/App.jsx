@@ -7,6 +7,7 @@ import Header from './components/Header';
 import SensorCard from './components/SensorCard';
 import CameraCard from './components/CameraCard';
 import ThermostatCard from './components/ThermostatCard';
+import EnergyCard from './components/EnergyCard';
 
 // Shared small components
 const Card = ({ children, className = "" }) => (
@@ -38,6 +39,69 @@ export default function App() {
     else if (targetTemp < roomTemp) setHvacState('cooling');
     else setHvacState('idle');
   }, [targetTemp, roomTemp]);
+
+ // --- LIVE ENERGY CALCULATION ---
+  const [currentCircuits, setCurrentCircuits] = useState(ENERGY_DATA.circuits);
+
+  const calculateLiveEnergy = () => {
+    let total = 0;
+    
+    // 1. Map through circuits and update the HVAC usage dynamically
+    const updatedCircuits = ENERGY_DATA.circuits.map(circuit => {
+      let currentUsage = circuit.usage;
+      
+      // If this is the HVAC circuit, tie it to the hvacState
+      if (circuit.name === "HVAC System") {
+        currentUsage = hvacState !== 'idle' ? 1.15 : 0.00;
+      }
+      
+      // Add a tiny bit of random jitter to all active circuits for realism
+      if (currentUsage > 0) {
+        currentUsage += (Math.random() * 0.02) - 0.01;
+      }
+
+      total += currentUsage;
+      return { ...circuit, usage: currentUsage };
+    });
+
+    // 2. Add Light load (approx 0.02kW per light) to the total
+    const activeLightsCount = Object.values(lights).filter(state => state).length;
+    total += (activeLightsCount * 0.02);
+
+    return {
+      total: total.toFixed(2),
+      circuits: updatedCircuits
+    };
+  };
+
+  const [energyStats, setEnergyStats] = useState(calculateLiveEnergy());
+
+  useEffect(() => {
+    const stats = calculateLiveEnergy();
+    setEnergyStats(stats);
+  }, [lights, hvacState, roomTemp]); // Updates when lights, HVAC, or temp simulation moves
+
+  // Pass energyStats.total and energyStats.circuits to the card
+  // ... (Inside the return statement)
+  <EnergyCard 
+    liveUsage={energyStats.total} 
+    dynamicCircuits={energyStats.circuits} 
+  />
+
+  const [liveUsage, setLiveUsage] = useState(calculateLiveEnergy());
+
+  // Update the energy usage whenever lights or HVAC changes
+  useEffect(() => {
+    setLiveUsage(calculateLiveEnergy());
+  }, [lights, hvacState]);
+
+  // Optional: Make the number "jiggle" every 3 seconds for realism
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setLiveUsage(calculateLiveEnergy());
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [lights, hvacState]);
 
   // 2. NEW: Simulation Logic (Change room temp 1 degree every 5 seconds)
   useEffect(() => {
@@ -108,7 +172,7 @@ export default function App() {
 
       <main className="max-w-7xl mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        {/* LEFT COLUMN: SCENES & ENERGY */}
+       {/* LEFT COLUMN: SCENES & ENERGY */}
         <div className="lg:col-span-3 space-y-6">
           <Card className="space-y-4">
             <h2 className="text-sm uppercase tracking-wider text-gray-400 font-semibold mb-2">Global Scenes</h2>
@@ -120,15 +184,8 @@ export default function App() {
             ))}
           </Card>
 
-          <Card>
-            <div className="flex items-center justify-between mb-4"><div className="flex items-center gap-2 text-yellow-500"><Icons.Zap className="w-5 h-5" /><span>Energy</span></div></div>
-            <div className="text-3xl font-bold mb-4">1.2 kW</div>
-            <div className="space-y-2">
-              <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
-                <div className="h-full bg-blue-500 w-[45%]" />
-              </div>
-            </div>
-          </Card>
+          {/* This is the new modular component replacing the old Card */}
+          <EnergyCard liveUsage={liveUsage}/>
         </div>
 
         {/* MIDDLE COLUMN: CAMERA, SECURITY, SENSORS, LIGHTS */}
