@@ -19,3 +19,29 @@
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #eab308; /* yellow-500 */
 }
+/* Animation for the rolling scanlines */
+@keyframes scanline-roll {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 100%;
+  }
+}
+
+.animate-scanline {
+  /* This moves the background-image (our lines) vertically */
+  animation: scanline-roll 8s linear infinite;
+}
+
+/* Optional: Add a slight flicker to the camera to make it feel real */
+@keyframes camera-flicker {
+  0% { opacity: 0.97; }
+  5% { opacity: 1; }
+  10% { opacity: 0.98; }
+  100% { opacity: 1; }
+}
+
+.animate-flicker {
+  animation: camera-flicker 0.2s infinite;
+}

@@ -1,77 +1,66 @@
 import React, { useState, useEffect } from 'react';
 import * as Icons from 'lucide-react';
-import { LIGHT_NAMES, SCENES, INITIAL_SENSORS, NETWORK_DEVICES, ENERGY_DATA } from './constants';
+import { SCENES, INITIAL_SENSORS, INITIAL_LIGHTS, ENERGY_DATA, ENERGY_CONFIG } from './constants';
 
-// Sub-components
 import Header from './components/Header';
-import SensorCard from './components/SensorCard';
-import CameraCard from './components/CameraCard';
+import LightingCard from './components/LightingCard';
 import ThermostatCard from './components/ThermostatCard';
+import SensorCard from './components/SensorCard';
 import EnergyCard from './components/EnergyCard';
-
-// Shared small components
-const Card = ({ children, className = "" }) => (
-  <div className={`bg-gray-800/80 backdrop-blur-md border border-gray-700 rounded-2xl shadow-lg p-5 ${className}`}>
-    {children}
-  </div>
-);
-
-const Toggle = ({ active, onClick }) => (
-  <button onClick={onClick} className={`w-12 h-7 rounded-full transition-colors relative ${active ? 'bg-blue-500' : 'bg-gray-600'}`}>
-    <div className={`w-5 h-5 bg-white rounded-full absolute top-1 transition-transform ${active ? 'left-6' : 'left-1'}`} />
-  </button>
-);
+import CameraCard from './components/CameraCard';
+import LightingDetail from './components/LightingDetail';
+import SecurityDetail from './components/SecurityDetail';
+import ThermostatDetail from './components/ThermostatDetail';
+import EnergyDetail from './components/EnergyDetail';
 
 export default function App() {
-  // --- 1. STATE MANAGEMENT ---
   const [sensors, setSensors] = useState(INITIAL_SENSORS);
-  const [securityArmed, setSecurityArmed] = useState(true);
-  const [lockStatus, setLockStatus] = useState(true);
-  const [targetTemp, setTargetTemp] = useState(72);
-  const [roomTemp, setRoomTemp] = useState(72);
+  const [lights, setLights] = useState(INITIAL_LIGHTS);
+  const [securityMode, setSecurityMode] = useState('stay');
+  const [targetTemp, setTargetTemp] = useState(70);
+  const [roomTemp, setRoomTemp] = useState(71);
   const [hvacState, setHvacState] = useState('idle');
-  const [lights, setLights] = useState({ living: true, kitchen: true, bedroom: false, porch: true });
   const [activeScene, setActiveScene] = useState('none');
-  const [lightsExpanded, setLightsExpanded] = useState(true);
+  const [expandedCard, setExpandedCard] = useState(null);
+  const [batteryState, setBatteryState] = useState({ level: 84, status: 'standby' });
 
-  // --- 2. ENERGY CALCULATION LOGIC ---
+  // --- AUTOMATIC BATTERY LOGIC ---
+  useEffect(() => {
+    const updateBattery = () => {
+      const hour = new Date().getHours();
+      if (hour >= 8 && hour <= 18) {
+        setBatteryState(prev => ({ level: Math.min(100, prev.level + 0.1), status: 'charging' }));
+      } else {
+        setBatteryState(prev => ({ level: Math.max(10, prev.level - 0.1), status: 'discharging' }));
+      }
+    };
+    const interval = setInterval(updateBattery, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // --- LIGHTING HANDLERS ---
+  const setBrightness = (id, level) => setLights(prev => prev.map(l => l.id === id ? { ...l, brightness: level, isOn: level > 0, lastBrightness: level > 0 ? level : l.lastBrightness } : l));
+  const toggleRoom = (room, state) => setLights(prev => prev.map(l => l.room === room ? { ...l, isOn: state, brightness: state ? (l.lastBrightness || 80) : 0, lastBrightness: !state ? l.brightness : l.lastBrightness } : l));
+
+  // --- ENERGY MATH ---
   const calculateLiveEnergy = () => {
     let total = 0;
     const updatedCircuits = ENERGY_DATA.circuits.map(circuit => {
-      let currentUsage = circuit.usage;
-      if (circuit.name === "HVAC System") {
-        currentUsage = hvacState !== 'idle' ? 1.15 : 0.00;
-      }
-      if (currentUsage > 0) {
-        currentUsage += (Math.random() * 0.02) - 0.01;
-      }
-      total += currentUsage;
-      return { ...circuit, usage: currentUsage };
+      let usage = circuit.usage;
+      if (circuit.name === "HVAC System") usage = hvacState !== 'idle' ? 1.15 : 0.00;
+      usage += (Math.random() * 0.02) - 0.01;
+      total += Math.max(0, usage);
+      return { ...circuit, usage: Math.max(0, usage) };
     });
-
-    const activeLightsCount = Object.values(lights).filter(state => state).length;
-    total += (activeLightsCount * 0.02);
-
-    return {
-      total: total.toFixed(2),
-      circuits: updatedCircuits
-    };
+    const lightLoad = lights.reduce((acc, l) => acc + (l.brightness / 100 * 0.015), 0);
+    total += lightLoad;
+    return { total: total.toFixed(2), circuits: updatedCircuits };
   };
 
   const [energyStats, setEnergyStats] = useState(calculateLiveEnergy());
+  useEffect(() => { setEnergyStats(calculateLiveEnergy()); }, [lights, hvacState, roomTemp]);
 
-  useEffect(() => {
-    setEnergyStats(calculateLiveEnergy());
-  }, [lights, hvacState, roomTemp]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setEnergyStats(calculateLiveEnergy());
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [lights, hvacState]);
-
-  // --- 3. CLIMATE LOGIC ---
+  // --- CLIMATE SIMULATION ---
   useEffect(() => {
     if (targetTemp > roomTemp) setHvacState('heating');
     else if (targetTemp < roomTemp) setHvacState('cooling');
@@ -80,169 +69,69 @@ export default function App() {
 
   useEffect(() => {
     if (roomTemp !== targetTemp) {
-      const timer = setInterval(() => {
-        setRoomTemp((prev) => {
-          if (prev < targetTemp) return prev + 1;
-          if (prev > targetTemp) return prev - 1;
-          return prev;
-        });
-      }, 5000);
+      const timer = setInterval(() => setRoomTemp(prev => prev < targetTemp ? prev + 1 : prev - 1), 5000);
       return () => clearInterval(timer);
     }
   }, [roomTemp, targetTemp]);
 
-  // --- 4. SCENE HANDLER ---
-  const handleScene = (sceneId) => {
-    if (activeScene === sceneId) {
-      setActiveScene('none');
-      setTargetTemp(72);
-      setLights({ living: true, kitchen: true, bedroom: false, porch: false });
-      setSecurityArmed(false);
-      setLockStatus(false);
-      return;
-    }
-
-    setActiveScene(sceneId);
-
-    switch (sceneId) {
-      case 'night':
-        setTargetTemp(68);
-        setLights({ living: false, kitchen: false, bedroom: false, porch: true });
-        setSecurityArmed(true);
-        setLockStatus(true);
-        break;
-      case 'away':
-        setTargetTemp(78);
-        setLights({ living: false, kitchen: false, bedroom: false, porch: false });
-        setSecurityArmed(true);
-        setLockStatus(true);
-        break;
-      case 'sunrise':
-        setTargetTemp(72);
-        setLights({ living: true, kitchen: true, bedroom: false, porch: false });
-        setSecurityArmed(false);
-        setLockStatus(false); // This was triggering the crash
-        break;
-      case 'movie':
-        setTargetTemp(70);
-        setLights({ living: false, kitchen: false, bedroom: false, porch: true });
-        setSecurityArmed(true);
-        setLockStatus(true);
-        break;
-      case 'sunset':
-        setTargetTemp(72);
-        setLights({ living: true, kitchen: true, bedroom: false, porch: true });
-        setSecurityArmed(true);
-        setLockStatus(true);
-        break;
-      default:
-        break;
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-gray-900 text-white font-sans pb-10">
+    <div className="min-h-screen bg-[#0a0a0a] text-white font-sans relative overflow-y-auto custom-scrollbar pb-10">
+      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-blue-600/10 blur-[150px] rounded-full pointer-events-none" />
       <Header />
-
-      <main className="max-w-7xl mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      {/* 
+          LAYOUT FIX: 
+          On mobile: Grid is 1 column, height is auto.
+          On desktop (lg): Grid is 2 columns, height is fixed to viewport.
+      */}
+      <main className="max-w-[1920px] mx-auto p-4 lg:p-8 grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-8 h-auto lg:h-[calc(100vh-140px)]">
         
-        {/* LEFT COLUMN */}
-        <div className="lg:col-span-3 space-y-6">
-          <Card className="space-y-4">
-            <h2 className="text-sm uppercase tracking-wider text-gray-400 font-semibold mb-2">Global Scenes</h2>
-            {SCENES.map(scene => (
-              <button key={scene.id} onClick={() => handleScene(scene.id)} className={`w-full flex items-center justify-between p-4 rounded-xl transition-all ${activeScene === scene.id ? 'bg-indigo-600 text-white shadow-lg' : 'bg-gray-700/50 hover:bg-gray-700 text-gray-300'}`}>
-                <div className="flex items-center gap-3"><scene.icon className="w-5 h-5" /><span>{scene.label}</span></div>
-                <div className={`w-2 h-2 rounded-full ${activeScene === scene.id ? 'bg-white' : 'bg-gray-500'}`} />
-              </button>
-            ))}
-          </Card>
-
-          <EnergyCard 
-            liveUsage={energyStats.total} 
-            dynamicCircuits={energyStats.circuits} 
-          />
-        </div>
-
-        {/* MIDDLE COLUMN */}
-        <div className="lg:col-span-6 space-y-6">
-          <CameraCard />
-          
-          <div className="grid grid-cols-2 gap-4">
-            <Card className={securityArmed ? 'border-green-500/30 bg-green-900/10' : 'border-red-500/30 bg-red-900/10'}>
-              <div className="flex justify-between items-start mb-2">
-                {securityArmed ? <Icons.ShieldCheck className="w-8 h-8 text-green-500" /> : <Icons.ShieldAlert className="w-8 h-8 text-red-500" />}
-                <Toggle active={securityArmed} onClick={() => setSecurityArmed(!securityArmed)} />
-              </div>
-              <h3 className="font-semibold">Security System</h3>
-            </Card>
-
-            <Card>
-              <div className="flex justify-between items-start mb-2">
-                {/* FIXED PREFIX: Icons.Unlock below */}
-                {lockStatus ? <Icons.Lock className="w-8 h-8 text-blue-500" /> : <Icons.Unlock className="w-8 h-8 text-orange-500" />}
-                <Toggle active={lockStatus} onClick={() => setLockStatus(!lockStatus)} />
-              </div>
-              <h3 className="font-semibold">Front Door</h3>
-            </Card>
+        {/* LEFT COLUMN: LIGHTING & SECURITY */}
+        <div className="flex flex-col gap-4 lg:gap-8 h-full min-h-0">
+          <div className="flex-1 min-h-[450px] lg:min-h-0">
+            <LightingCard lights={lights} onBrightness={setBrightness} onToggleRoom={toggleRoom} activeScene={activeScene} onSceneClick={setActiveScene} onExpand={() => setExpandedCard('lighting')} />
           </div>
-
-          <SensorCard 
-            sensors={sensors} 
-            onToggle={(id) => setSensors(sensors.map(s => s.id === id ? {...s, isOpen: !s.isOpen} : s))} 
-          />
-
-          <Card className="overflow-hidden !p-0">
-             <button onClick={() => setLightsExpanded(!lightsExpanded)} className="w-full flex justify-between items-center p-5 hover:bg-gray-700/30 transition-colors">
-              <div className="flex items-center gap-2"><Icons.Lightbulb className="w-5 h-5 text-yellow-400" /><h3 className="font-semibold text-lg text-white">Smart Lighting</h3></div>
-              {lightsExpanded ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
-            </button>
-            {lightsExpanded && (
-              <div className="p-5 pt-0 space-y-3">
-                {Object.entries(lights).map(([room, state]) => (
-                  <div key={room} className="flex items-center justify-between p-3 bg-gray-700/30 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-2 h-2 rounded-full ${state ? 'bg-yellow-400 shadow-[0_0_8px_gold]' : 'bg-gray-500'}`} />
-                      <span className="capitalize">{LIGHT_NAMES[room]}</span>
-                    </div>
-                    <Toggle active={state} onClick={() => setLights({ ...lights, [room]: !state })} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+          <div className="flex-1 min-h-[450px] lg:min-h-0">
+            <SensorCard sensors={sensors} mode={securityMode} setMode={setSecurityMode} onExpand={() => setExpandedCard('security')} onToggleSensor={(id) => setSensors(prev => prev.map(s => s.id === id ? {...s, isOpen: !s.isOpen} : s))} />
+          </div>
         </div>
 
-        {/* RIGHT COLUMN */}
-        <div className="lg:col-span-3 space-y-6">
-          <ThermostatCard 
-            roomTemp={roomTemp} 
-            targetTemp={targetTemp} 
-            hvacState={hvacState} 
-            onIncrease={() => setTargetTemp(targetTemp + 1)}
-            onDecrease={() => setTargetTemp(targetTemp - 1)}
-          />
-
-          <Card className="p-6">
-            <h3 className="text-xs font-semibold text-gray-500 mb-4 uppercase">Network Health</h3>
-            <div className="space-y-5 text-white">
-              {NETWORK_DEVICES.map((device, idx) => (
-                <div key={idx} className="flex justify-between items-center">
-                  <div>
-                    <div className="font-medium text-sm">{device.name}</div>
-                    <div className="text-[10px] text-green-400">Signal {device.status}</div>
-                  </div>
-                  <div className="flex gap-1 items-end h-3">
-                    {[1, 2, 3, 4].map(bar => (
-                      <div key={bar} className={`w-1 rounded-full ${bar <= device.signal ? 'bg-green-500' : 'bg-gray-700'}`} style={{ height: `${bar * 25}%` }} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
+        {/* RIGHT COLUMN: THERMOSTAT TOP, ENERGY/CAMERA BOTTOM */}
+<div className="flex flex-col gap-4 lg:gap-8 h-full min-h-0">
+  
+  {/* CHANGE flex-[1.5] TO flex-1 HERE */}
+  <div className="flex-1 min-h-[400px] lg:min-h-0">
+    <ThermostatCard 
+      roomTemp={roomTemp} 
+      targetTemp={targetTemp} 
+      setTargetTemp={setTargetTemp}
+      hvacState={hvacState}
+      onExpand={() => setExpandedCard('thermostat')}
+    />
+  </div>
+  
+  <div className="flex-1 shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-8 min-h-[350px]">
+    <EnergyCard energyStats={energyStats} batteryState={batteryState} onExpand={() => setExpandedCard('energy')} />
+    <CameraCard onExpand={() => setExpandedCard('camera')} />
+  </div>
+</div>
       </main>
+
+      {/* EXPANDED OVERLAY */}
+      {expandedCard && (
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-3xl p-8 lg:p-20 overflow-y-auto custom-scrollbar flex flex-col">
+          <div className="flex justify-between items-center mb-12">
+            <h2 className="text-6xl font-black capitalize tracking-tighter">{expandedCard}</h2>
+            <button onClick={() => setExpandedCard(null)} className="p-6 bg-white/5 rounded-full hover:bg-white/10 transition-all active:scale-90 border border-white/5"><Icons.X size={40} /></button>
+          </div>
+          <div className="flex-1">
+            {expandedCard === 'lighting' && <LightingDetail lights={lights} onBrightness={setBrightness} onToggleRoom={toggleRoom} />}
+            {expandedCard === 'security' && <SecurityDetail sensors={sensors} onToggle={(id) => setSensors(prev => prev.map(s => s.id === id ? {...s, isOpen: !s.isOpen} : s))} />}
+            {expandedCard === 'thermostat' && <ThermostatDetail roomTemp={roomTemp} targetTemp={targetTemp} setTargetTemp={setTargetTemp} hvacState={hvacState} />}
+            {expandedCard === 'energy' && <EnergyDetail energyStats={energyStats} batteryState={batteryState} />}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

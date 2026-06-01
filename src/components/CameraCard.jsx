@@ -1,37 +1,65 @@
 import React, { useState } from 'react';
-import { Video } from 'lucide-react';
+import { Video, Maximize2 } from 'lucide-react';
 
-export default function CameraCard() {
-  const [activeCamera, setActiveCamera] = useState('doorbell');
+export default function CameraCard({ onExpand }) {
+  const [activeCam, setActiveCam] = useState('Doorbell');
 
   return (
-    <div className="bg-gray-800/80 backdrop-blur-md border border-gray-700 rounded-2xl shadow-lg overflow-hidden relative">
-      <div className="flex gap-2 p-4 bg-gray-800/80 border-b border-gray-700/50">
-        <button 
-          onClick={() => setActiveCamera('doorbell')} 
-          className={`px-4 py-1.5 text-xs font-bold rounded-full transition-all uppercase ${activeCamera === 'doorbell' ? 'bg-red-500/20 text-red-500 border border-red-500/30' : 'bg-gray-800 text-gray-400 hover:text-white'}`}
-        >
-          Doorbell
-        </button>
-        <button 
-          onClick={() => setActiveCamera('floodlight')} 
-          className={`px-4 py-1.5 text-xs font-bold rounded-full transition-all uppercase ${activeCamera === 'floodlight' ? 'bg-red-500/20 text-red-500 border border-red-500/30' : 'bg-gray-800 text-gray-400 hover:text-white'}`}
-        >
-          Flood Light Cam
-        </button>
-      </div>
-
-      <div className="aspect-video bg-[#050505] flex items-center justify-center relative overflow-hidden group">
-        <div className="absolute top-4 left-4 z-40 bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 flex items-center gap-2.5">
-          <span className="relative flex h-3 w-3">
-            <span className="animate-blink-fast h-3 w-3 rounded-full bg-red-600 shadow-[0_0_10px_rgba(220,38,38,1)]"></span>
-          </span>
-          <span className="text-[11px] font-black text-white tracking-[0.25em] uppercase">
-            Live • {activeCamera === 'doorbell' ? 'Doorbell' : 'Flood'}
-          </span>
+    <div className="bg-[#1c1c1e]/60 backdrop-blur-2xl border border-white/5 rounded-[2.5rem] overflow-hidden flex flex-col group relative transition-all hover:bg-[#1c1c1e]/80 h-full">
+      
+      {/* Camera Feed Area */}
+      <div className="relative flex-1 bg-black overflow-hidden">
+        
+        {/* UPDATED: Scanline Effect Overlay (Thicker and Fewer lines) */}
+        <div 
+          className="absolute inset-0 pointer-events-none z-10 opacity-[0.08] animate-scanline" 
+          style={{ 
+            backgroundImage: 'linear-gradient(rgba(18,16,16,0) 80%, rgba(255,255,255,0.4) 80%)', 
+            backgroundSize: '100% 12px' 
+          }} 
+        />
+        
+        {/* Status Badges */}
+        <div className="absolute top-6 left-6 z-20 flex gap-2">
+          <div className="bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 flex items-center gap-2">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+            </span>
+            <span className="text-[10px] font-black text-white uppercase tracking-widest">Live</span>
+          </div>
+          <div className="bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/5">
+            <span className="text-[10px] font-bold text-white/70 uppercase tracking-widest">{activeCam}</span>
+          </div>
         </div>
-        <div className="absolute inset-0 pointer-events-none z-10 opacity-[0.12] animate-scanline-slow" style={{ backgroundImage: 'linear-gradient(rgba(18,16,16,0) 50%, rgba(255,255,255,0.15) 50%)', backgroundSize: '100% 24px' }} />
-        <Video className="w-24 h-24 text-gray-900 opacity-40" />
+
+        {/* Expand Button */}
+        <button 
+          onClick={onExpand}
+          className="absolute top-6 right-6 z-20 p-3 bg-black/40 backdrop-blur-md rounded-full text-white/40 hover:text-white transition-all opacity-0 group-hover:opacity-100"
+        >
+          <Maximize2 size={18} />
+        </button>
+
+        {/* Camera Icon Placeholder */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <Video size={64} className="text-white/5" />
+        </div>
+
+        {/* Camera Selector (Bottom Bar) */}
+        <div className="absolute bottom-0 w-full p-4 bg-gradient-to-t from-black/80 to-transparent flex gap-2 justify-center z-20">
+          {['Doorbell', 'Floodlight'].map(cam => (
+            <button
+              key={cam}
+              onClick={() => setActiveCam(cam)}
+              className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-all ${
+                activeCam === cam ? 'bg-white text-black' : 'bg-white/10 text-white/40 hover:bg-white/20'
+              }`}
+            >
+              {cam}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
